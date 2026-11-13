@@ -1,0 +1,6 @@
+{
+  "name": "LPU Merit360",
+  "description": "Document verification and scholarship recommendation platform for Lovely Professional University with automated OCR, multi-factor rules engine, and GenAI assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
