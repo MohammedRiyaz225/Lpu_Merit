@@ -85,6 +85,31 @@ def _clean_json_output(text: str) -> str:
 
 
 # ════════════════════════════════════════════════════════════════════════════
+# API ROOT / WELCOME  (GET /api/)
+# ════════════════════════════════════════════════════════════════════════════
+
+@api_view(['GET'])
+def api_root(request):
+    """LPU Merit360 API Directory."""
+    return Response({
+        'status': 'online',
+        'message': 'Welcome to LPU Merit360 REST API',
+        'endpoints': {
+            'maps_config': '/api/maps-config/',
+            'verify_document': '/api/verify-document/ (POST)',
+            'chat': '/api/chat/ (POST)',
+            'explain_scholarship': '/api/explain-scholarship/ (POST)',
+            'campus_grounding': '/api/campus-grounding/ (POST)',
+            'calculate_scholarship': '/api/calculate-scholarship/ (POST)',
+            'students': '/api/students/',
+            'rules': '/api/rules/',
+            'audit_logs': '/api/audit-logs/',
+            'admin_panel': '/admin/',
+        }
+    })
+
+
+# ════════════════════════════════════════════════════════════════════════════
 # CONFIG
 # ════════════════════════════════════════════════════════════════════════════
 

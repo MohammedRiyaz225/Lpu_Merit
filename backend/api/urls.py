@@ -8,6 +8,9 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
+    # ── API Root ────────────────────────────────────────────────────────────
+    path('', views.api_root, name='api-root'),
+
     # ── Config ──────────────────────────────────────────────────────────────
     path('maps-config/', views.maps_config, name='maps-config'),
 
