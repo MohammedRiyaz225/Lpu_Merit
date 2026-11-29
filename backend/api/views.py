@@ -26,22 +26,34 @@ from .serializers import (
 )
 from .scholarship_engine import calculate_scholarship, DEFAULT_LPU_RULES
 
-# ── Gemini SDK (google-genai, recommended) ───────────────────────────────────
+# ── Groq SDK ─────────────────────────────────────────────────────────────────
+_GROQ_AVAILABLE = False
+_groq_client = None
+
+try:
+    from groq import Groq
+    _GROQ_KEY = getattr(settings, 'GROQ_API_KEY', '') or os.getenv('GROQ_API_KEY', '')
+    if _GROQ_KEY:
+        _groq_client = Groq(api_key=_GROQ_KEY)
+        _GROQ_AVAILABLE = True
+except ImportError:
+    pass
+
+# ── Gemini SDK (google-genai, recommended fallback) ───────────────────────────
 _GEMINI_AVAILABLE = False
 _genai_client = None
 
 try:
     from google import genai as _new_genai
     from google.genai import types as _genai_types
-    _GEMINI_KEY = getattr(settings, 'GEMINI_API_KEY', '')
+    _GEMINI_KEY = getattr(settings, 'GEMINI_API_KEY', '') or os.getenv('GEMINI_API_KEY', '')
     if _GEMINI_KEY:
         _genai_client = _new_genai.Client(api_key=_GEMINI_KEY)
         _GEMINI_AVAILABLE = True
 except ImportError:
-    # Fallback: try legacy google-generativeai
     try:
         import google.generativeai as _legacy_genai  # noqa: F401
-        _GEMINI_KEY = getattr(settings, 'GEMINI_API_KEY', '')
+        _GEMINI_KEY = getattr(settings, 'GEMINI_API_KEY', '') or os.getenv('GEMINI_API_KEY', '')
         if _GEMINI_KEY:
             _legacy_genai.configure(api_key=_GEMINI_KEY)
             _GEMINI_AVAILABLE = True
@@ -137,6 +149,82 @@ def verify_document(request):
     declared_marks = student_data.get('declaredMarks', '88.4')
 
     ver_id = f"VER-{int(time.time() * 1000):X}"
+
+    # ── Try Groq Vision LLM first (llama-3.2-11b-vision-preview / llama-3.2-90b-vision-preview)
+    groq_api_key = getattr(settings, 'GROQ_API_KEY', '') or os.getenv('GROQ_API_KEY', '')
+    if groq_api_key and image_b64:
+        try:
+            from groq import Groq
+            client = Groq(api_key=groq_api_key)
+
+            mime_prefix = 'data:image/jpeg;base64,'
+            if image_b64.startswith('data:image/'):
+                full_data_url = image_b64
+            else:
+                full_data_url = f"{mime_prefix}{image_b64}"
+
+            prompt = f"""You are the automated Smart Document Verification AI for Lovely Professional University (LPU Merit360).
+Analyze this student document for document type: "{document_type}".
+Declared Details:
+- Student Full Name: "{declared_name}"
+- Roll / Reg Number: "{declared_roll}"
+- Date of Birth: "{declared_dob}"
+- Declared Marks / Score: "{declared_marks}"
+
+Perform OCR extraction, marks verification, and tamper analysis. Output ONLY a valid JSON object with exactly these keys:
+{{
+  "confidenceScore": <integer 0-100>,
+  "status": "<HIGH, MEDIUM, or LOW>",
+  "extractedData": {{
+    "candidateName": "<extracted name>",
+    "rollNumber": "<extracted roll>",
+    "dob": "<extracted dob>",
+    "institutionOrBoard": "<extracted board>",
+    "yearOfPassing": "<year>",
+    "marksOrPercentile": "<marks/percentile>"
+  }},
+  "checks": [
+    {{"name": "Name Consistency", "passed": true/false, "severity": "normal/warning/critical", "details": "<explanation>"}},
+    {{"name": "Roll / Reg Verification", "passed": true/false, "severity": "normal/warning/critical", "details": "<explanation>"}},
+    {{"name": "Marks Calculation", "passed": true/false, "severity": "normal/warning/critical", "details": "<explanation>"}},
+    {{"name": "Tamper & Artifact Analysis", "passed": true/false, "severity": "normal/warning/critical", "details": "<explanation>"}},
+    {{"name": "Image Clarity & Resolution", "passed": true/false, "severity": "normal/warning/critical", "details": "<explanation>"}}
+  ],
+  "tamperDetected": <true or false>,
+  "tamperDetails": "<description of any tamper, or confirmation of authenticity>",
+  "aiSummary": "<brief summary of findings>",
+  "rejectionReason": "<explanation if rejected or needs review, else empty string>"
+}}"""
+
+            completion = client.chat.completions.create(
+                model="llama-3.2-11b-vision-preview",
+                messages=[
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": prompt},
+                            {"type": "image_url", "image_url": {"url": full_data_url}},
+                        ],
+                    }
+                ],
+                temperature=0.2,
+                max_tokens=800,
+                response_format={"type": "json_object"},
+            )
+            parsed = json.loads(_clean_json_output(completion.choices[0].message.content or '{}'))
+            return Response({
+                'success': True,
+                'verification': {
+                    'id': ver_id,
+                    'documentType': document_type,
+                    'fileName': file_name,
+                    'timestamp': timezone.now().isoformat(),
+                    'provider': 'groq-llama-3.2-vision',
+                    **parsed,
+                }
+            })
+        except Exception:
+            pass
 
     # ── Try Gemini multimodal OCR ────────────────────────────────────────────
     if _GEMINI_AVAILABLE and image_b64:
@@ -291,6 +379,39 @@ Current Student Information:
 - Document Status: {context_data.get('docStatus', '3 Verified, 1 Flagged')}
 """
 
+    # ── Try Groq LLM first (fastest inference) ──────────────────────────────
+    groq_api_key = getattr(settings, 'GROQ_API_KEY', '') or os.getenv('GROQ_API_KEY', '')
+    if groq_api_key:
+        try:
+            from groq import Groq
+            client = Groq(api_key=groq_api_key)
+
+            lang_instruction = {
+                'Hindi': 'Respond completely in fluent, natural Hindi (Devanagari script).',
+                'Punjabi': 'Respond completely in fluent, natural Punjabi (Gurmukhi script).',
+            }.get(language, 'Respond in clear, professional English.')
+
+            system_prompt = f"""You are the official LPU Merit360 GenAI Assistant for Lovely Professional University.
+{LPU_POLICY_CONTEXT}
+{student_ctx}
+Guidelines: {lang_instruction} Be polite, transparent, precise, and supportive."""
+
+            completion = client.chat.completions.create(
+                model="llama-3.3-70b-versatile",
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": message},
+                ],
+                temperature=0.6,
+                max_tokens=600,
+            )
+            reply_text = completion.choices[0].message.content
+            if reply_text:
+                return Response({'reply': reply_text, 'provider': 'groq-llama-3.3-70b'})
+        except Exception:
+            pass
+
+    # ── Fallback to Gemini if configured ──────────────────────────────────────
     if _GEMINI_AVAILABLE:
         try:
             lang_instruction = {
@@ -342,6 +463,40 @@ def explain_scholarship(request):
     student_profile = data.get('studentProfile', {})
     calculation = data.get('calculation', {})
 
+    # ── Try Groq LLM first (fastest explanation) ────────────────────────────
+    groq_api_key = getattr(settings, 'GROQ_API_KEY', '') or os.getenv('GROQ_API_KEY', '')
+    if groq_api_key:
+        try:
+            from groq import Groq
+            client = Groq(api_key=groq_api_key)
+
+            prompt = f"""You are LPU Merit360 Scholarship Explainer.
+Given this calculation:
+{json.dumps({'studentProfile': student_profile, 'calculation': calculation}, indent=2)}
+
+Provide:
+1. Executive Summary of the awarded tier.
+2. Factor-by-factor breakdown.
+3. Financial Impact (fees, discount, net payable).
+4. Retention Roadmap (CGPA, attendance).
+5. Growth Opportunity (what-if advice)."""
+
+            completion = client.chat.completions.create(
+                model="llama-3.3-70b-versatile",
+                messages=[
+                    {"role": "system", "content": "You are an expert admission and financial aid counselor at Lovely Professional University. Write clean, empowering, structured markdown prose."},
+                    {"role": "user", "content": prompt},
+                ],
+                temperature=0.4,
+                max_tokens=800,
+            )
+            explanation_text = completion.choices[0].message.content
+            if explanation_text:
+                return Response({'explanation': explanation_text, 'provider': 'groq-llama-3.3-70b'})
+        except Exception:
+            pass
+
+    # ── Fallback to Gemini if configured ──────────────────────────────────────
     if _GEMINI_AVAILABLE:
         try:
             prompt = f"""You are LPU Merit360 Scholarship Explainer.

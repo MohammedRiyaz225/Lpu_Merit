@@ -661,16 +661,31 @@ const CampusViewportInner = ({
 
 export const GoogleLpuCampus3D = ({
   apiKey,
+  onSwitchToHologram,
   ...rest
 }) => {
   if (!apiKey) {
     return (
-      <div className="w-full h-full flex flex-col items-center justify-center bg-slate-950 text-slate-200 p-6 text-center space-y-3">
-        <MapPin className="w-8 h-8 text-amber-400" />
-        <div className="text-sm font-bold">Google Maps API Key Required</div>
-        <p className="text-xs text-slate-400 max-w-md">
-          Configure <code className="font-mono text-amber-300">VITE_GOOGLE_MAPS_API_KEY</code> to stream real Google 3D photorealistic tiles for Lovely Professional University.
-        </p>
+      <div className="w-full h-full flex flex-col items-center justify-center bg-slate-950 text-slate-200 p-6 text-center space-y-4">
+        <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center">
+          <MapPin className="w-8 h-8 text-amber-400" />
+        </div>
+        <div className="space-y-1">
+          <div className="text-base font-bold text-white">Google Maps API Key Required for 3D Photorealistic Tiles</div>
+          <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
+            To stream live photorealistic Google 3D Tiles for Lovely Professional University, add <code className="font-mono text-amber-300 bg-slate-900 px-1.5 py-0.5 rounded border border-slate-800">VITE_GOOGLE_MAPS_API_KEY</code> to your <code className="font-mono text-slate-300">.env</code> file.
+          </p>
+        </div>
+        {onSwitchToHologram && (
+          <button
+            type="button"
+            onClick={onSwitchToHologram}
+            className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs flex items-center gap-2 cursor-pointer shadow-lg shadow-cyan-500/20 transition-all hover:scale-105"
+          >
+            <Radar className="w-4 h-4" />
+            <span>View 3D Security Hologram (Offline Available)</span>
+          </button>
+        )}
       </div>
     );
   }

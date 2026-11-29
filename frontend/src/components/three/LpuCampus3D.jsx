@@ -225,6 +225,7 @@ export const LpuCampus3D = ({
               onSelectLandmark={setSelectedLandmarkId}
               onCampusResolved={handleCampusResolved}
               onFallbackTo2D={handleFallbackTo2D}
+              onSwitchToHologram={() => setViewMode('hologram')}
             />
           </ErrorBoundary>
         )

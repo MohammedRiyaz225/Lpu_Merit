@@ -127,7 +127,8 @@ CORS_ALLOWED_ORIGINS = [
 ]
 CORS_ALLOW_CREDENTIALS = True
 
-# ─── Google Gemini / Maps API keys (from .env) ───────────────────────────────
+# ─── AI Providers (Groq & Gemini) & Maps API keys (from .env) ─────────────────
+GROQ_API_KEY = os.getenv('GROQ_API_KEY', '')
 GEMINI_API_KEY = os.getenv('GEMINI_API_KEY', '')
 GOOGLE_MAPS_API_KEY = os.getenv('VITE_GOOGLE_MAPS_API_KEY', os.getenv('GOOGLE_MAPS_API_KEY', ''))
 

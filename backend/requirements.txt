@@ -2,6 +2,7 @@ django==5.2.11
 djangorestframework==3.17.1
 django-cors-headers==4.9.0
 python-dotenv==1.1.1
+groq==1.7.0
 google-generativeai==0.8.6
 requests==2.34.2
 Pillow==11.2.1
