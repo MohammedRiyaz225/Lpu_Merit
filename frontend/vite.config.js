@@ -1,0 +1,25 @@
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+
+export default defineConfig({
+  plugins: [react()],
+  build: {
+    // Output the React build into Django's staticfiles directory
+    outDir: '../backend/staticfiles/frontend',
+    emptyOutDir: true,
+  },
+  server: {
+    port: 5173,
+    // Proxy API calls to Django during development
+    proxy: {
+      '/api': {
+        target: 'http://localhost:8000',
+        changeOrigin: true,
+      },
+      '/media': {
+        target: 'http://localhost:8000',
+        changeOrigin: true,
+      },
+    },
+  },
+});
